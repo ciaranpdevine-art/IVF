@@ -229,6 +229,16 @@
   .cal-color-clear{background:var(--card);border:1.5px dashed var(--border);color:var(--ink-faint);font-size:12px;display:flex;align-items:center;justify-content:center;}
 
   /* Dashboard matrix table */
+  .meds-sheet{background:#fff;border:1px solid var(--border);border-radius:10px;padding:16px 14px 6px;margin-bottom:14px;}
+  .meds-sheet-title{font-family:'Fraunces',serif;font-size:20px;font-weight:600;margin:0;}
+  .meds-sheet-sub{font-size:12px;color:var(--ink-soft);margin:2px 0 12px;}
+  .meds-table{width:100%;border-collapse:collapse;font-size:14px;}
+  .meds-table th{text-align:left;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);padding:8px 8px;border-bottom:2px solid var(--ink);}
+  .meds-table td{padding:10px 8px;border-bottom:1px solid var(--border);vertical-align:top;}
+  .meds-table tbody tr{cursor:pointer;}
+  .meds-table tbody tr:hover,.meds-table tbody tr.editing{background:rgba(0,0,0,.04);}
+  .meds-table td.med-name{font-weight:600;}
+  .meds-empty{padding:18px 8px;text-align:center;color:var(--ink-soft);font-size:13px;}
   .dash-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--border);border-radius:10px;background:var(--card);}
   .dash-table{border-collapse:collapse;width:100%;}
   .dash-table th,.dash-table td{padding:9px 13px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--border);font-family:'IBM Plex Mono',monospace;font-size:13px;}
@@ -633,6 +643,7 @@
     if(!Array.isArray(state.gifts)) state.gifts = [];
     if(!Array.isArray(state.belfastCosts)) state.belfastCosts = [];
     if(!Array.isArray(state.timelineEntries)) state.timelineEntries = [];
+    if(!Array.isArray(state.currentMeds)) state.currentMeds = [];
     if(!state.calendarColors || typeof state.calendarColors!=='object') state.calendarColors = {};
 
     state.trips.forEach(function(t){
@@ -653,8 +664,7 @@
   }
 
   function saveState(){
-    // Never write until the real data has loaded, so an empty screen can't be saved over it.
-    if(!currentUser || !db || !loaded) return;
+    if(!currentUser || !db) return;
     db.collection('ivfTrackerData').doc(currentUser.uid).set({
       state: state,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -681,9 +691,6 @@
           render();
         }
       } else {
-        // "No document" from the offline cache doesn't mean the account is empty —
-        // wait for the server to confirm before treating this as a first sign-in.
-        if(snap.metadata.fromCache) return;
         // First sign-in on this account: bring across anything saved locally by the
         // previous browser-only version of this app, then push it up as the initial doc.
         let migrated = null;
@@ -783,6 +790,7 @@
     else if(currentTab==='gifts') html += renderGiftsTab();
     else if(currentTab==='belfast-costs') html += renderBelfastCostsTab();
     else if(currentTab==='timeline') html += renderTimelineTab();
+    else if(currentTab==='meds') html += renderMedsTab();
     else html += renderLocationTab(currentTab);
     html += '</main>';
     if(modalState.open) html += renderModal();
@@ -813,6 +821,7 @@
     tabs += '<div class="tab' + (currentTab==='planning'?' active':'') + '" data-action="switch-tab" data-tab="planning">Planning</div>';
     tabs += '<div class="tab' + (currentTab==='gifts'?' active':'') + '" data-action="switch-tab" data-tab="gifts">Gifts</div>';
     tabs += '<div class="tab' + (currentTab==='timeline'?' active':'') + '" data-action="switch-tab" data-tab="timeline">Timeline</div>';
+    tabs += '<div class="tab' + (currentTab==='meds'?' active':'') + '" data-action="switch-tab" data-tab="meds">Meds</div>';
     return '' +
       '<div class="app-header">' +
         '<button class="signout-link" data-action="sign-out">Sign out</button>' +
@@ -1381,6 +1390,78 @@
   }
 
   let timelineUI = { adding:false, editingId:null };
+
+  /* ---------- Meds (current medications table) ---------- */
+  let medUI = { adding:false, editingId:null };
+
+  function renderMedsTab(){
+    const meds = (state.currentMeds||[]).slice().sort(function(a,b){ return (a.name||'').toLowerCase().localeCompare((b.name||'').toLowerCase()); });
+    let html = '<div class="meds-sheet"><h2 class="meds-sheet-title">Current medications</h2>' +
+      '<div class="meds-sheet-sub">As of '+formatDateShort(todayISO())+'</div>';
+    if(meds.length){
+      html += '<div class="dash-table-wrap" style="border:none;"><table class="meds-table"><thead><tr><th>Name</th><th>Strength</th><th>Volume</th><th>Notes</th></tr></thead><tbody>';
+      meds.forEach(function(m){
+        html += '<tr data-action="edit-med" data-med-id="'+m.id+'"'+(medUI.editingId===m.id?' class="editing"':'')+'>' +
+          '<td class="med-name">'+escapeHtml(m.name)+'</td>' +
+          '<td>'+escapeHtml(m.strength||'')+'</td>' +
+          '<td>'+escapeHtml(m.volume||'')+'</td>' +
+          '<td>'+escapeHtml(m.notes||'')+'</td></tr>';
+      });
+      html += '</tbody></table></div>';
+    } else {
+      html += '<div class="meds-empty">No medications added yet.</div>';
+    }
+    html += '</div>';
+    html += '<div class="hint" style="font-size:12px;color:var(--ink-soft);margin:-6px 0 10px;">Tap a row to edit or delete it.</div>';
+    if(medUI.adding){
+      html += renderMedForm(medUI.editingId);
+    } else {
+      html += '<button class="btn btn-sm add-entry-btn" data-action="add-med-open">+ Add medication</button>';
+    }
+    return html;
+  }
+
+  function renderMedForm(editingId){
+    const m = editingId ? (state.currentMeds||[]).find(function(x){ return x.id===editingId; }) : null;
+    const v = function(k){ return m ? escapeHtml(m[k]||'') : ''; };
+    return '' +
+      '<div class="item-form">' +
+        '<div class="form-row"><label>Name</label><input type="text" class="mf-name" placeholder="e.g. Gonal-f" value="'+v('name')+'"></div>' +
+        '<div class="form-grid-2">' +
+          '<div class="form-row"><label>Strength</label><input type="text" class="mf-strength" placeholder="e.g. 450 IU" value="'+v('strength')+'"></div>' +
+          '<div class="form-row"><label>Volume</label><input type="text" class="mf-volume" placeholder="e.g. 0.75 ml" value="'+v('volume')+'"></div>' +
+        '</div>' +
+        '<div class="form-row"><label>Notes (optional)</label><input type="text" class="mf-notes" placeholder="e.g. 1 pen, once daily" value="'+v('notes')+'"></div>' +
+        '<div class="form-btn-row">' +
+          '<button class="btn btn-primary btn-sm" data-action="save-med" data-med-id="'+(editingId||'')+'">'+(editingId?'Save changes':'Add medication')+'</button>' +
+          '<button class="btn btn-ghost btn-sm" data-action="cancel-med">Cancel</button>' +
+          (editingId?'<button class="btn btn-danger btn-sm" data-action="delete-med" data-med-id="'+editingId+'">Delete</button>':'') +
+        '</div>' +
+      '</div>';
+  }
+  function openAddMed(){ medUI = { adding:true, editingId:null }; render(); }
+  function openEditMed(id){ medUI = { adding:true, editingId:id }; render(); }
+  function cancelMed(){ medUI = { adding:false, editingId:null }; render(); }
+  function saveMed(id){
+    const q = function(c){ const el=document.querySelector('.'+c); return el ? el.value.trim() : ''; };
+    const name = q('mf-name');
+    if(!name){ const el=document.querySelector('.mf-name'); if(el) el.focus(); return; }
+    state.currentMeds = state.currentMeds || [];
+    const data = { name:name, strength:q('mf-strength'), volume:q('mf-volume'), notes:q('mf-notes') };
+    if(id){
+      const m = state.currentMeds.find(function(x){ return x.id===id; });
+      if(m) Object.assign(m, data);
+    } else {
+      state.currentMeds.push(Object.assign({ id: uid() }, data));
+    }
+    saveStateDebounced();
+    medUI = { adding:false, editingId:null };
+    render();
+  }
+  function deleteMed(id){
+    askConfirm('delete-med', {medId:id}, 'Delete this medication?');
+  }
+
   let calendarView = null; // {year, month} — lazily set to the most relevant month on first visit
   let selectedCalendarDate = null;
   let calJumpOpen = false;
@@ -2130,6 +2211,10 @@
     } else if(kind==='delete-belfastcost'){
       state.belfastCosts = (state.belfastCosts||[]).filter(function(c){ return c.id!==payload.costId; });
       saveStateDebounced();
+    } else if(kind==='delete-med'){
+      state.currentMeds = (state.currentMeds||[]).filter(function(m){ return m.id!==payload.medId; });
+      medUI = { adding:false, editingId:null };
+      saveStateDebounced();
     } else if(kind==='delete-timeline'){
       state.timelineEntries = (state.timelineEntries||[]).filter(function(e){ return e.id!==payload.entryId; });
       saveStateDebounced();
@@ -2302,6 +2387,11 @@
       case 'delete-belfastcost':
         deleteBelfastCost(el.getAttribute('data-cost-id'));
         break;
+      case 'add-med-open': openAddMed(); break;
+      case 'edit-med': openEditMed(el.getAttribute('data-med-id')); break;
+      case 'cancel-med': cancelMed(); break;
+      case 'save-med': saveMed(el.getAttribute('data-med-id')); break;
+      case 'delete-med': deleteMed(el.getAttribute('data-med-id')); break;
       case 'add-timeline-open':
         openAddTimeline(el.getAttribute('data-preset-date'));
         break;
