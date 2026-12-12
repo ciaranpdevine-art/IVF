@@ -664,7 +664,8 @@
   }
 
   function saveState(){
-    if(!currentUser || !db) return;
+    // Never write until the real data has loaded, so an empty screen can't be saved over it.
+    if(!currentUser || !db || !loaded) return;
     db.collection('ivfTrackerData').doc(currentUser.uid).set({
       state: state,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -691,6 +692,9 @@
           render();
         }
       } else {
+        // "No document" from the offline cache doesn't mean the account is empty —
+        // wait for the server to confirm before treating this as a first sign-in.
+        if(snap.metadata.fromCache) return;
         // First sign-in on this account: bring across anything saved locally by the
         // previous browser-only version of this app, then push it up as the initial doc.
         let migrated = null;
