@@ -1415,7 +1415,7 @@
   function renderMedsTab(){
     const meds = (state.currentMeds||[]).slice().sort(function(a,b){ return (a.name||'').toLowerCase().localeCompare((b.name||'').toLowerCase()); });
     let html = '<div class="meds-sheet"><h2 class="meds-sheet-title">Current medications</h2>' +
-      '<div class="meds-sheet-sub">As of '+formatDateShort(todayISO())+'</div>';
+      '<div class="meds-sheet-sub">As of '+formatDateYear(todayISO())+'</div>';
     if(meds.length){
       html += '<div class="dash-table-wrap" style="border:none;"><table class="meds-table"><thead><tr><th>Name</th><th>Strength</th><th>Volume</th><th>Notes</th></tr></thead><tbody>';
       meds.forEach(function(m){
@@ -1640,7 +1640,7 @@
     if(selectedCalendarDate){
       const entries = timelineByDate[selectedCalendarDate] || [];
       html += '<div class="cal-detail">';
-      html += '<div class="cal-detail-date">'+formatDateShort(selectedCalendarDate)+(tripDays.has(selectedCalendarDate)?' <span class="cal-detail-trip-tag">Greece trip</span>':'')+'</div>';
+      html += '<div class="cal-detail-date">'+formatDateYear(selectedCalendarDate)+(tripDays.has(selectedCalendarDate)?' <span class="cal-detail-trip-tag">Greece trip</span>':'')+'</div>';
       if(entries.length){
         entries.forEach(function(e){
           html += '' +
@@ -1709,7 +1709,7 @@
         html += '' +
           '<div class="item-row" style="align-items:flex-start;cursor:pointer;" data-action="jump-to-date" data-date="'+e.date+'">' +
             '<div class="item-row-main">' +
-              '<div class="item-row-date" style="margin-bottom:3px;">'+formatDateShort(e.date)+'</div>' +
+              '<div class="item-row-date" style="margin-bottom:3px;">'+formatDateYear(e.date)+'</div>' +
               '<div class="item-row-name" style="white-space:normal;font-weight:500;">'+escapeHtml(e.comment)+'</div>' +
             '</div>' +
             '<div class="item-row-actions">' +
@@ -1779,7 +1779,7 @@
           '<div class="item-row">' +
             '<div class="item-row-main">' +
               '<div class="item-row-name">'+escapeHtml(e.item)+'</div>' +
-              '<div class="item-row-meta"><span class="item-row-date">'+formatDateShort(e.date)+'</span>'+chip+'</div>' +
+              '<div class="item-row-meta"><span class="item-row-date">'+formatDateYear(e.date)+'</span>'+chip+'</div>' +
             '</div>' +
             '<div class="item-row-cost mono">'+fmt(e.cost,trip.currency)+'</div>' +
             '<div class="item-row-actions">' +
