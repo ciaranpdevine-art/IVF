@@ -301,6 +301,8 @@
   .item-row-meta{display:flex;align-items:center;gap:6px;margin-top:3px;}
   .item-row-date{font-size:11px;color:var(--ink-faint);}
   .chip{font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;color:#fff;white-space:nowrap;}
+  .item-row-cost.refund{color:#3F7D58;}
+  .refund-tag{display:inline-block;font-size:10px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#3F7D58;background:rgba(63,125,88,.12);border-radius:4px;padding:1px 6px;margin-left:6px;}
   .item-row-cost{font-family:'IBM Plex Mono',monospace;font-size:13.5px;font-weight:600;flex:0 0 auto;}
   .item-row-actions{display:flex;gap:2px;flex:0 0 auto;}
   .icon-btn{background:none;border:none;color:var(--ink-faint);cursor:pointer;font-size:14px;padding:4px;}
@@ -495,7 +497,8 @@
 
   function fmt(amount, currency){
     const sym = CURRENCY_SYMBOLS[currency] || '';
-    return sym + round(amount).toLocaleString('en-GB');
+    const r = round(amount);
+    return (r<0?'-':'') + sym + Math.abs(r).toLocaleString('en-GB');
   }
 
   function findTrip(id){ return state.trips.find(function(t){ return t.id===id; }); }
@@ -1342,10 +1345,13 @@
     const costs = (state.belfastCosts||[]).slice().sort(function(a,b){ return (a.date||'').localeCompare(b.date||''); });
     const cur = defaultCurrencyFor();
     const total = costs.reduce(function(s,c){ return s+round(c.cost); }, 0);
+    const refunds = costs.filter(function(c){ return round(c.cost)<0; });
+    const refundTotal = refunds.reduce(function(s,c){ return s+round(c.cost); }, 0);
 
-    let html = '<div class="hero"><div class="hero-label">Total spent</div><div class="hero-totals">' +
+    let html = '<div class="hero"><div class="hero-label">'+(refunds.length?'Net spent (after refunds)':'Total spent')+'</div><div class="hero-totals">' +
       '<div><div class="hero-total-num mono">'+fmt(total,cur)+'</div></div>' +
-      '</div><div class="hero-sub">'+costs.length+' cost'+(costs.length===1?'':'s')+' recorded</div></div>';
+      '</div><div class="hero-sub">'+costs.length+' entr'+(costs.length===1?'y':'ies')+' recorded' +
+      (refunds.length?' · '+refunds.length+' refund'+(refunds.length===1?'':'s')+' ('+fmt(Math.abs(refundTotal),cur)+')':'')+'</div></div>';
 
     html += '<div class="section-title">Belfast Costs</div>';
 
@@ -1355,10 +1361,10 @@
         html += '' +
           '<div class="item-row">' +
             '<div class="item-row-main">' +
-              '<div class="item-row-name">'+escapeHtml(c.name)+'</div>' +
+              '<div class="item-row-name">'+escapeHtml(c.name)+(round(c.cost)<0?'<span class="refund-tag">Refund</span>':'')+'</div>' +
               '<div class="item-row-meta"><span class="item-row-date">'+formatDateShort(c.date)+'</span></div>' +
             '</div>' +
-            '<div class="item-row-cost mono">'+fmt(c.cost,cur)+'</div>' +
+            '<div class="item-row-cost mono'+(round(c.cost)<0?' refund':'')+'">'+fmt(c.cost,cur)+'</div>' +
             '<div class="item-row-actions">' +
               '<button class="icon-btn" data-action="edit-belfastcost" data-cost-id="'+c.id+'" title="Edit">✎</button>' +
               '<button class="icon-btn" data-action="delete-belfastcost" data-cost-id="'+c.id+'" title="Delete">✕</button>' +
@@ -1383,8 +1389,9 @@
       '<div class="item-form">' +
         '<div class="form-grid-2">' +
           '<div class="form-row"><label>Date</label><input type="date" class="bc-date" value="'+(c?c.date:todayISO())+'"></div>' +
-          '<div class="form-row"><label>Cost ('+defaultCurrencyFor()+')</label><input type="number" inputmode="numeric" step="1" class="bc-cost" placeholder="0" value="'+(c?round(c.cost):'')+'"></div>' +
+          '<div class="form-row"><label>Amount ('+defaultCurrencyFor()+')</label><input type="number" inputmode="numeric" step="1" min="0" class="bc-cost" placeholder="0" value="'+(c?Math.abs(round(c.cost)):'')+'"></div>' +
         '</div>' +
+        '<div class="form-row"><label>Type</label><select class="bc-type"><option value="cost"'+(c&&round(c.cost)<0?'':' selected')+'>Cost</option><option value="refund"'+(c&&round(c.cost)<0?' selected':'')+'>Refund (reduces total)</option></select></div>' +
         '<div class="form-row"><label>Name</label><input type="text" class="bc-name" placeholder="e.g. Clinic consultation" value="'+(c?escapeHtml(c.name):'')+'"></div>' +
         '<div class="form-btn-row">' +
           '<button class="btn btn-primary btn-sm" data-action="save-belfastcost" data-cost-id="'+(editingId||'')+'">'+(editingId?'Save changes':'Add cost')+'</button>' +
@@ -2120,7 +2127,9 @@
     const costEl = document.querySelector('.bc-cost');
     const nameEl = document.querySelector('.bc-name');
     const date = dateEl.value || todayISO();
-    const cost = round(costEl.value);
+    const typeEl = document.querySelector('.bc-type');
+    let cost = Math.abs(round(costEl.value));
+    if(typeEl && typeEl.value==='refund') cost = -cost;
     const name = nameEl.value.trim();
     if(!name){ nameEl.focus(); return; }
 
