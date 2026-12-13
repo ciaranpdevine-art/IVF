@@ -838,7 +838,7 @@
   }
 
   function renderOverview(){
-    if(!visibleTrips().length && !state.belfastEstimate){
+    if(!visibleTrips().length && !(state.belfastCosts||[]).length){
       return '' +
         '<div class="empty-state">' +
           '<h3 class="serif">Your journey starts here</h3>' +
@@ -849,18 +849,19 @@
 
     const greeceTotals = overviewGrandTotalsByCurrency();
     const estCur = defaultCurrencyFor();
-    const hasEstimate = !!state.belfastEstimate;
+    const belfastTotal = (state.belfastCosts||[]).reduce(function(s,c){ return s+round(c.cost); }, 0);
+    const hasBelfast = (state.belfastCosts||[]).length>0;
     const grandTotals = Object.assign({}, greeceTotals);
-    if(hasEstimate) grandTotals[estCur] = (grandTotals[estCur]||0) + round(state.belfastEstimate);
+    if(hasBelfast) grandTotals[estCur] = (grandTotals[estCur]||0) + belfastTotal;
 
     const grandCurrencies = Object.keys(grandTotals);
     let heroHtml = '<div class="hero"><div class="hero-label">Total spent so far</div><div class="hero-totals">';
     grandCurrencies.forEach(function(cur){
-      const star = (hasEstimate && cur===estCur) ? '*' : '';
+      const star = '';
       heroHtml += '<div><div class="hero-total-num mono">'+fmt(grandTotals[cur],cur)+star+'</div><div class="hero-total-cur">'+cur+'</div></div>';
     });
     heroHtml += '</div><div class="hero-sub">Across '+visibleTrips().length+' trip'+(visibleTrips().length===1?'':'s')+'</div>';
-    if(hasEstimate) heroHtml += '<div class="hero-footnote">* includes a '+fmt(state.belfastEstimate,estCur)+' one-off estimate for Belfast</div>';
+    if(hasBelfast) heroHtml += '<div class="hero-footnote">Includes '+fmt(belfastTotal,estCur)+' of Belfast costs</div>';
     heroHtml += '</div>';
 
     let locHtml = '<div class="section-title">By location</div><div class="loc-cards">';
@@ -872,10 +873,10 @@
         '<div class="loc-card-amt mono">'+greeceStr+'</div>' +
       '</div>';
     locHtml += '' +
-      '<div class="loc-card" data-action="open-belfast-estimate">' +
-        '<div class="loc-card-name">Belfast (estimate)</div>' +
-        '<div class="loc-card-amt mono">'+fmt(state.belfastEstimate||0, estCur)+'</div>' +
-        '<div class="loc-card-sub">Tap to edit</div>' +
+      '<div class="loc-card" data-action="switch-tab" data-tab="belfast-costs">' +
+        '<div class="loc-card-name">Belfast</div>' +
+        '<div class="loc-card-amt mono">'+fmt(belfastTotal, estCur)+'</div>' +
+        '<div class="loc-card-sub">Tap to view costs</div>' +
       '</div>';
     locHtml += '</div>';
 
