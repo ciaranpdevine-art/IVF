@@ -301,6 +301,8 @@
   .item-row-meta{display:flex;align-items:center;gap:6px;margin-top:3px;}
   .item-row-date{font-size:11px;color:var(--ink-faint);}
   .chip{font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;color:#fff;white-space:nowrap;}
+  .hero-gifts{margin-top:10px;font-size:12.5px;font-style:italic;opacity:.85;line-height:1.5;}
+  .hero-gifts strong{font-weight:600;}
   .item-row-cost.refund{color:#3F7D58;}
   .refund-tag{display:inline-block;font-size:10px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#3F7D58;background:rgba(63,125,88,.12);border-radius:4px;padding:1px 6px;margin-left:6px;}
   .item-row-cost{font-family:'IBM Plex Mono',monospace;font-size:13.5px;font-weight:600;flex:0 0 auto;}
@@ -862,6 +864,11 @@
     });
     heroHtml += '</div><div class="hero-sub">Across '+visibleTrips().length+' trip'+(visibleTrips().length===1?'':'s')+'</div>';
     if(hasBelfast) heroHtml += '<div class="hero-footnote">Includes '+fmt(belfastTotal,estCur)+' of Belfast costs</div>';
+    const giftsTotal = (state.gifts||[]).reduce(function(t,g){ return t+round(g.amount); }, 0);
+    if(giftsTotal){
+      const netAfterGifts = (grandTotals[estCur]||0) - giftsTotal;
+      heroHtml += '<div class="hero-gifts"><div>Gifts received: '+fmt(giftsTotal,estCur)+'</div><div>Actual cost after gifts: <strong>'+fmt(netAfterGifts,estCur)+'</strong></div></div>';
+    }
     heroHtml += '</div>';
 
     let locHtml = '<div class="section-title">By location</div><div class="loc-cards">';
