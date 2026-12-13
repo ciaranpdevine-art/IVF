@@ -1175,6 +1175,12 @@
     return html;
   }
 
+  function formatDateYear(iso){
+    if(!iso) return '';
+    const d = new Date(iso+'T00:00:00');
+    if(isNaN(d)) return iso;
+    return d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+  }
   function formatDateShort(iso){
     if(!iso) return '';
     const d = new Date(iso+'T00:00:00');
@@ -1362,7 +1368,7 @@
           '<div class="item-row">' +
             '<div class="item-row-main">' +
               '<div class="item-row-name">'+escapeHtml(c.name)+(round(c.cost)<0?'<span class="refund-tag">Refund</span>':'')+'</div>' +
-              '<div class="item-row-meta"><span class="item-row-date">'+formatDateShort(c.date)+'</span></div>' +
+              '<div class="item-row-meta"><span class="item-row-date">'+formatDateYear(c.date)+'</span></div>' +
             '</div>' +
             '<div class="item-row-cost mono'+(round(c.cost)<0?' refund':'')+'">'+fmt(c.cost,cur)+'</div>' +
             '<div class="item-row-actions">' +
